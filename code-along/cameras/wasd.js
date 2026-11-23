@@ -11,7 +11,7 @@ function init() {
 	timer = new THREE.Timer();
 
 	scene = new THREE.Scene();
-	const col = 0x605050;
+	const col = 0xB0A0A0;
 	scene = new THREE.Scene();
 	scene.background = new THREE.Color( col );
 	scene.fog = new THREE.Fog( col, 10, 100 );
@@ -38,19 +38,20 @@ function init() {
 
 	renderer = new THREE.WebGLRenderer( { antialias: true } );
 	renderer.shadowMap.enabled = true;
-	renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+	renderer.shadowMap.type = THREE.PCFShadowMap;
 	renderer.setSize( window.innerWidth, window.innerHeight );
 	renderer.setAnimationLoop( update );
 	document.body.appendChild( renderer.domElement );
 
 	const planeGeometry = new THREE.PlaneGeometry( 200, 200 );
-	const planeMaterial = new THREE.MeshStandardMaterial( { color: 0x444444 } );
+	const planeMaterial = new THREE.MeshStandardMaterial( { color: col } );
 	const plane = new THREE.Mesh( planeGeometry, planeMaterial );
 	plane.receiveShadow = true;
 	plane.rotation.x = - Math.PI / 2;
 	scene.add( plane );
 
-	const grid = new THREE.GridHelper( 200, 80, 0x444444, 0xaaaaaa );
+	const grid = new THREE.GridHelper( 200, 80, 0x444444, 0xFFFFFF );
+	grid.position.y = 0.1;
 	scene.add( grid );
 
 	//Add meshes here
