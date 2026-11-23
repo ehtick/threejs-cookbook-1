@@ -54,6 +54,7 @@
     
     	renderer = new THREE.WebGLRenderer( { antialias: true } );
     	renderer.setSize( window.innerWidth, window.innerHeight );
+    	renderer.setAnimationLoop( render );
     	document.body.appendChild( renderer.domElement );
     
     	//Add meshes here
@@ -65,7 +66,6 @@
     
     	window.addEventListener( 'resize', resize, false );
     
-    	update();
     }
 
     function updateCamera() {
@@ -84,11 +84,11 @@
     
     }
 
-    function update() {
+    function render() {
 
-    	requestAnimationFrame( update );
     	updateCamera();
     	renderer.render( scene, camera );
+
     }
 
     function resize() {
@@ -96,6 +96,7 @@
     	camera.aspect = window.innerWidth / window.innerHeight;
     	camera.updateProjectionMatrix();
     	renderer.setSize( window.innerWidth, window.innerHeight );
+      
     }
 
 </script>
