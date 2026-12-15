@@ -1,0 +1,225 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RapierPhysics } from 'three/addons/physics/RapierPhysics.js';
+import { RapierHelper } from 'three/addons/helpers/RapierHelper.js';
+
+let scene, camera, renderer, controls, balls, whiteBall, physics, physicsHelper;
+
+const pointer = { 
+	value: 0,
+	down: false,
+	domElement: document.getElementById( 'strength' ),
+	progressElement: document.getElementById( 'progress' ),
+	sidebar: document.getElementById( 'sidebar' )
+};
+const tmpVec = new THREE.Vector3();
+
+init();
+
+async function init() {
+
+	scene = new THREE.Scene();
+	camera = new THREE.PerspectiveCamera( 60, window.innerWidth / window.innerHeight, 0.1, 10 );
+	camera.position.set( 0, 0.3, 1 );
+
+	const ambient = new THREE.HemisphereLight( 0x555555, 0xFFFFFF );
+	scene.add( ambient );
+
+	const light = new THREE.DirectionalLight( 0xffffff, 3 );
+	light.position.set( 0, 4, 0 );
+	light.castShadow = true;
+	light.shadow.radius = 3;
+	light.shadow.blurSamples = 6;
+	light.shadow.mapSize.width = 1024;
+	light.shadow.mapSize.height = 1024;
+	const size = 1;
+	light.shadow.camera.left = - size;
+	light.shadow.camera.bottom = - size;
+	light.shadow.camera.right = size;
+	light.shadow.camera.top = size;
+	light.shadow.camera.near = 0.1;
+	light.shadow.camera.far = 10;
+
+	scene.add( light );
+
+	renderer = new THREE.WebGLRenderer();
+	renderer.setSize( window.innerWidth, window.innerHeight );
+	renderer.setAnimationLoop( render );
+	renderer.shadowMap.enabled = true;
+	document.body.appendChild( renderer.domElement );
+
+	controls = new OrbitControls( camera, renderer.domElement );
+	controls.minDistance = 0.7;
+	controls.maxDistance = 0.7;
+
+	const RADIUS = 0.05715 / 2;
+
+	const ballGeometry = new THREE.SphereGeometry( RADIUS );
+	const redBallMaterial = new THREE.MeshPhysicalMaterial( { color: 0xFF0000, metalness: 0, roughness: 0.1 } );
+	const whiteBallMaterial = new THREE.MeshPhysicalMaterial( { color: 0xFFFFFF, metalness: 0, roughness: 0.1 } );
+
+	const halfWidth = 0.6;
+	const halfLength = 1;
+
+	whiteBall = new THREE.Mesh( ballGeometry, whiteBallMaterial );
+	whiteBall.castShadow = true;
+
+	whiteBall.position.set( 0, RADIUS + 0.002, halfLength / 2 );
+	whiteBall.userData.physics = { mass: 0.17, restitution: 0.9 };
+	scene.add( whiteBall );
+
+	balls = [];
+	balls.push( whiteBall );
+
+	const rowInc = 1.74 * RADIUS;
+	const row = { x: RADIUS * 2, z: - ( halfLength / 2 ) + rowInc, count: 6, total: 6 };
+
+	for ( let i = 0; i < 15; i ++ ) {
+
+		if ( row.total == row.count ) {
+
+			//Initialize a new row
+			row.total = 0;
+			row.count --;
+			row.z += rowInc;
+			row.x = ( row.count + 1 ) * ( RADIUS + 0.002 );
+
+		}
+
+		row.x -= 2 * ( RADIUS + 0.002 );
+
+		const ball = new THREE.Mesh( ballGeometry, redBallMaterial );
+		ball.position.set( row.x, RADIUS + 0.002, row.z );
+		ball.userData.physics = { mass: 0.17, restitution: 0.9 };
+		ball.castShadow = true;
+		scene.add( ball );
+
+		balls.push( ball );
+
+		row.total ++;
+
+	}
+
+
+
+	const greenMaterial = new THREE.MeshStandardMaterial( { color: 0x00FF00 } );
+
+	const tableGeometry = new THREE.BoxGeometry( halfWidth * 2, 0.05, halfLength * 2 );
+	const table = new THREE.Mesh( tableGeometry, greenMaterial );
+	table.position.y = - 0.025;
+	table.userData.physics = { mass: 0 };
+	table.receiveShadow = true;
+	scene.add( table );
+
+	const cushionWidth = 0.1;
+	const cushionHeight = 0.1;
+
+	const lengthGeometry = new THREE.BoxGeometry( cushionWidth, cushionHeight, ( halfLength + cushionWidth ) * 2 );
+
+	const leftCushion = new THREE.Mesh( lengthGeometry, greenMaterial );
+	leftCushion.position.set( - halfWidth - cushionWidth / 2, cushionHeight / 2 - 0.025, 0 );
+	leftCushion.userData.physics = { mass: 0 };
+	leftCushion.receiveShadow = true;
+	scene.add( leftCushion );
+
+	const rightCushion = new THREE.Mesh( lengthGeometry, greenMaterial );
+	rightCushion.position.set( + halfWidth + cushionWidth / 2, cushionHeight / 2 - 0.025, 0 );
+	rightCushion.userData.physics = { mass: 0 };
+	rightCushion.receiveShadow = true;
+	scene.add( rightCushion );
+
+	const widthGeometry = new THREE.BoxGeometry( halfWidth * 2, cushionHeight, cushionWidth );
+
+	const farCushion = new THREE.Mesh( widthGeometry, greenMaterial );
+	farCushion.position.set( 0, cushionHeight / 2 - 0.025, - halfLength - cushionWidth / 2 );
+	farCushion.userData.physics = { mass: 0 };
+	farCushion.receiveShadow = true;
+	scene.add( farCushion );
+
+	const nearCushion = new THREE.Mesh( widthGeometry, greenMaterial );
+	nearCushion.position.set( 0, cushionHeight / 2 - 0.025, halfLength + cushionWidth / 2 );
+	nearCushion.userData.physics = { mass: 0 };
+	nearCushion.receiveShadow = true;
+	scene.add( nearCushion );
+
+	initPhysics();
+
+	onWindowResize();
+
+	window.addEventListener( 'resize', onWindowResize, false );
+
+	const sidebar = document.getElementById( 'sidebar' );
+
+	sidebar.addEventListener( 'pointerdown', event => {
+		//TO DO: 2
+		//Test white ball linear velocity, set pointer.down and pointer.value if less than 0.01
+		//Show pointer.domElement
+
+	} );
+
+	sidebar.addEventListener( 'pointerup', event => {
+
+		//TO DO: 3
+		//Apply impulse based on camera direction and pointer.value
+		//Hide sidebar
+
+
+	} );
+
+}
+
+async function initPhysics() {
+
+	physics = await RapierPhysics();
+
+	physics.addScene( scene );
+
+	//physicsHelper = new RapierHelper( physics.world );
+	//scene.add( physicsHelper );
+
+	//TO DO: 1
+	//Set Linear and Angular Damping
+
+}
+
+function onWindowResize( event ) {
+
+	camera.aspect = window.innerWidth / window.innerHeight;
+	camera.updateProjectionMatrix();
+	renderer.setSize( window.innerWidth, window.innerHeight );
+
+}
+
+function render() {
+
+	if ( physicsHelper ) physicsHelper.update();
+
+	if ( controls && whiteBall ) {
+
+		controls.target.set( whiteBall.position.x, whiteBall.position.y + 0.1, whiteBall.position.z );
+		controls.update();
+
+	}
+
+	if ( pointer.down ) {
+
+		pointer.value += 1;
+		if ( pointer.value > 100 ) pointer.value = 100;
+		pointer.progressElement.style.height = `${pointer.value}%`;
+
+	} else {
+
+		if ( whiteBall && physics ) {
+
+			const body = whiteBall.userData.physics.body;
+			const vel = body.linvel();
+			tmpVec.set( vel.x, vel.y, vel.z );
+			if ( tmpVec.length() < 0.01 ) pointer.sidebar.style.display = 'block';
+
+		}
+
+	}
+
+	renderer.render( scene, camera );
+
+}
