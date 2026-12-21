@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RapierPhysics } from 'three/addons/physics/RapierPhysics.js';
-import { RapierHelper } from 'three/addons/helpers/RapierHelper.js';
+//import { RapierHelper } from 'three/addons/helpers/RapierHelper.js';
 
 let scene, camera, renderer, controls, balls, whiteBall, physics, physicsHelper;
 
-const pointer = { 
+const pointer = {
 	value: 0,
 	down: false,
 	domElement: document.getElementById( 'strength' ),
@@ -151,9 +151,24 @@ async function init() {
 	const sidebar = document.getElementById( 'sidebar' );
 
 	sidebar.addEventListener( 'pointerdown', event => {
+
 		//TO DO: 2
 		//Test white ball linear velocity, set pointer.down and pointer.value if less than 0.01
 		//Show pointer.domElement
+
+		if ( whiteBall && physics ) {
+
+			const body = whiteBall.userData.physics.body;
+			const vel = body.linvel();
+			const vec = new THREE.Vector3( vel.x, vel.y, vel.z );
+
+			if ( vec.length() > 0.01 ) return;
+
+		}
+
+		pointer.value = 0;
+		pointer.down = true;
+		pointer.domElement.style.display = 'block';
 
 	} );
 
@@ -162,7 +177,19 @@ async function init() {
 		//TO DO: 3
 		//Apply impulse based on camera direction and pointer.value
 		//Hide sidebar
+		const body = whiteBall.userData.physics.body;
+		const strength = ( pointer.value / 100 ) * 1.0;
+		const dir = new THREE.Vector3();
+		camera.getWorldDirection( dir );
+		dir.y = 0;
+		dir.normalize();
+		const force = dir.multiplyScalar( strength );
+		body.applyImpulse( force, true );
 
+		pointer.value = 0;
+		pointer.down = false;
+		pointer.domElement.style.display = 'none';
+		pointer.sidebar.style.display = 'none';
 
 	} );
 
@@ -179,6 +206,14 @@ async function initPhysics() {
 
 	//TO DO: 1
 	//Set Linear and Angular Damping
+
+	balls.forEach( ( ball, index ) => {
+
+		const body = ball.userData.physics.body;
+		body.setLinearDamping( 0.8 );
+		body.setAngularDamping( 0.7 );
+
+	} );
 
 }
 
